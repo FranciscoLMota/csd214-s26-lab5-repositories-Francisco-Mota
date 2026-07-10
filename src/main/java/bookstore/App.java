@@ -11,9 +11,14 @@ import java.util.Scanner;
 import java.util.concurrent.TimeUnit;
 
 public class App {
-    private final IRepository<ProductEntity> repository = new ProductRepository();
+    private final IRepository<ProductEntity> repository; // Clean abstraction [6]
     private final CashTill cashTill = new CashTill();
     private final Scanner input = new Scanner(System.in);
+
+    // CONSTRUCTOR INJECTION: App declares its data dependency [6]
+    public App(IRepository<ProductEntity> repository) {
+        this.repository = repository;
+    }
 
     public void run() {
         populate();
@@ -65,6 +70,8 @@ public class App {
             System.out.println("4. Add Ticket");
             System.out.println("5. Add Tire");
             System.out.println("6. Add Battery");
+            System.out.println("7. Add Cassette");
+            System.out.println("8. Add Vinyl");
             System.out.println("99. Exit");
 
             try {
@@ -85,6 +92,8 @@ public class App {
                 case 4: item = new Ticket(); break;
                 case 5: item = new Tire(); break;
                 case 6: item = new Battery(); break;
+                case 7: item = new CassetteTape(); break;
+                case 8: item = new VinylRecord(); break;
                 default: System.out.println("Invalid selection."); continue;
             }
 
@@ -107,6 +116,10 @@ public class App {
             entity = ((Battery) item).toEntity();
         } else if (item instanceof Tire) {
             entity = ((Tire) item).toEntity();
+        } else if (item instanceof CassetteTape) {
+            entity = ((CassetteTape) item).toEntity();
+        } else if (item instanceof VinylRecord) {
+            entity = ((VinylRecord) item).toEntity();
         }
 
         if (entity != null) {
@@ -132,6 +145,8 @@ public class App {
             System.out.println("5. Tickets Only");
             System.out.println("6. Tires Only");
             System.out.println("7. Batteries Only");
+            System.out.println("8. Cassette Tapes Only");
+            System.out.println("9. Vinyl Records Only");
             System.out.println("99. Exit");
 
             try {
@@ -153,6 +168,8 @@ public class App {
                 case 5: filterClass = TicketEntity.class; break;
                 case 6: filterClass = TireEntity.class; break;
                 case 7: filterClass = BatteryEntity.class; break;
+                case 8: filterClass = CassetteTapeEntity.class; break;
+                case 9: filterClass = VinylRecordEntity.class; break;
                 default: System.out.println("Invalid selection."); continue;
             }
 
@@ -183,6 +200,10 @@ public class App {
             System.out.println(Battery.fromEntity((BatteryEntity) entity));
         } else if (entity instanceof TireEntity) {
             System.out.println(Tire.fromEntity((TireEntity) entity));
+        } else if (entity instanceof CassetteTapeEntity) {
+            System.out.println(CassetteTape.fromEntity((CassetteTapeEntity) entity));
+        } else if (entity instanceof VinylRecordEntity) {
+            System.out.println(VinylRecord.fromEntity((VinylRecordEntity) entity));
         }
     }
 
@@ -227,6 +248,14 @@ public class App {
                     updatedEntity = dto.toEntity();
                 } else if (entity instanceof TireEntity) {
                     Tire dto = Tire.fromEntity((TireEntity) entity);
+                    dto.edit(this.input);
+                    updatedEntity = dto.toEntity();
+                } else if (entity instanceof CassetteTapeEntity) {
+                    CassetteTape dto = CassetteTape.fromEntity((CassetteTapeEntity) entity);
+                    dto.edit(this.input);
+                    updatedEntity = dto.toEntity();
+                } else if (entity instanceof VinylRecordEntity) {
+                    VinylRecord dto = VinylRecord.fromEntity((VinylRecordEntity) entity);
                     dto.edit(this.input);
                     updatedEntity = dto.toEntity();
                 }
@@ -309,6 +338,14 @@ public class App {
                     Tire dto = Tire.fromEntity((TireEntity) entity);
                     cashTill.sellItem(dto);
                     updatedEntity = dto.toEntity();
+                } else if (entity instanceof CassetteTapeEntity) {
+                    CassetteTape dto = CassetteTape.fromEntity((CassetteTapeEntity) entity);
+                    cashTill.sellItem(dto);
+                    updatedEntity = dto.toEntity();
+                } else if (entity instanceof VinylRecordEntity) {
+                    VinylRecord dto = VinylRecord.fromEntity((VinylRecordEntity) entity);
+                    cashTill.sellItem(dto);
+                    updatedEntity = dto.toEntity();
                 }
 
                 if (updatedEntity != null) {
@@ -378,6 +415,26 @@ public class App {
                         faker.number().numberBetween(500, 950)
                 );
                 repository.save(battery);
+
+                // Cassette
+                CassetteTapeEntity c = new CassetteTapeEntity();
+                c.setArtist(faker.rockBand().name());
+                c.setTitle(faker.music().instrument());
+                c.setHasAutoReverse(faker.bool().bool());
+                c.setDateOfRelease(faker.date().birthday().toString());
+                c.setPlaybackDurationMinutes(faker.number().numberBetween(0, 1000));
+                repository.save(c);
+
+
+                // Vinyl Records
+                VinylRecordEntity v = new VinylRecordEntity();
+                v.setArtist(faker.rockBand().name());
+                v.setTitle(faker.music().instrument());
+                v.setDateOfRelease(faker.date().birthday().toString());
+                v.setPlaybackDurationMinutes(faker.number().numberBetween(0, 1000));
+                v.setRecordSizeInches(faker.number().numberBetween(10, 40));
+                v.setRotationsPerMinute(faker.number().numberBetween(0, 500));
+                repository.save(v);
             }
             System.out.println("Seeding complete. All products persisted directly to database via Repository.");
         } catch (Exception e) {
@@ -385,9 +442,39 @@ public class App {
         }
     }
 
+    // ✅ Optimized Database Lookup with Logical Fallback [6]
     public SaleableItem findItem(SaleableItem item) {
-        List<ProductEntity> entities = repository.findAll();
+        // Tier 1: Try finding directly by Business Key UUID (Production Pathway) [7]
+        if (item instanceof Product) {
+            String uuid = ((Product) item).getProductId();
+            ProductEntity entity = repository.findByProductId(uuid);
 
+            if (entity != null) {
+                // Map the single retrieved entity back to its corresponding DTO
+                if (entity instanceof BookEntity) {
+                    return Book.fromEntity((BookEntity) entity);
+                } else if (entity instanceof DiscMagEntity) {
+                    return DiscMag.fromEntity((DiscMagEntity) entity);
+                } else if (entity instanceof MagazineEntity) {
+                    return Magazine.fromEntity((MagazineEntity) entity);
+                } else if (entity instanceof TicketEntity) {
+                    return Ticket.fromEntity((TicketEntity) entity);
+                } else if (entity instanceof BatteryEntity) {
+                    return Battery.fromEntity((BatteryEntity) entity);
+                } else if (entity instanceof TireEntity) {
+                    return Tire.fromEntity((TireEntity) entity);
+                } else if (entity instanceof CassetteTapeEntity) {
+                    return CassetteTape.fromEntity((CassetteTapeEntity) entity);
+                } else if (entity instanceof VinylRecordEntity) {
+                    return VinylRecord.fromEntity((VinylRecordEntity) entity);
+                }
+            }
+        }
+
+        // Tier 2: Fallback to Logical Scan (Testing Pathway) [6]
+        // This is executed during automated JUnit runs where "expected" objects
+        // match on logical fields (Title, Author, Price) but possess unique random UUIDs [6].
+        List<ProductEntity> entities = repository.findAll();
         for (ProductEntity entity : entities) {
             SaleableItem pojo = null;
 
@@ -403,14 +490,19 @@ public class App {
                 pojo = Battery.fromEntity((BatteryEntity) entity);
             } else if (entity instanceof TireEntity) {
                 pojo = Tire.fromEntity((TireEntity) entity);
+            } else if (entity instanceof CassetteTapeEntity) {
+                pojo = CassetteTape.fromEntity((CassetteTapeEntity) entity);
+            } else if (entity instanceof VinylRecordEntity) {
+                pojo = VinylRecord.fromEntity((VinylRecordEntity) entity);
             }
 
             if (pojo != null && pojo.equals(item)) {
-                return pojo;
+                return pojo; // Returns match based on business properties [6]
             }
         }
         return null;
     }
+
 
     public boolean findItemExists(SaleableItem item) {
         return findItem(item) != null;

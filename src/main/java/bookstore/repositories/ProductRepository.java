@@ -11,6 +11,12 @@ public class ProductRepository implements IRepository<ProductEntity> {
     private final EntityManagerFactory emf;
     private final EntityManager em;
 
+    @Override
+    public String getDataSourceType() {
+        return "ProductRepository";
+    }
+
+
     public ProductRepository() {
         this.emf = Persistence.createEntityManagerFactory("bookstore-pu");
         this.em = emf.createEntityManager();
@@ -65,6 +71,20 @@ public class ProductRepository implements IRepository<ProductEntity> {
         return em.createQuery("SELECT COUNT(p) FROM ProductEntity p", Long.class)
                 .getSingleResult();
     }
+
+    @Override
+    public ProductEntity findByProductId(String productId) {
+        try {
+            return em.createQuery(
+                            "SELECT p FROM ProductEntity p WHERE p.productId = :prodId",
+                            ProductEntity.class)
+                    .setParameter("prodId", productId) // Binds parameter safely
+                    .getSingleResult(); // Returns the single matching record
+        } catch (jakarta.persistence.NoResultException e) {
+            return null; // Return null safely if UUID is not found
+        }
+    }
+
 
     @Override
     public int deleteAll() {

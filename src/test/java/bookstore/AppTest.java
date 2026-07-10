@@ -1,6 +1,11 @@
 package bookstore;
 
+import bookstore.entities.ProductEntity;
 import bookstore.pojos.*;
+import bookstore.repositories.H2Repository;
+import bookstore.repositories.IRepository;
+import bookstore.repositories.InMemoryListRepository;
+import bookstore.repositories.InMemoryMapRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -45,8 +50,10 @@ class AppTest {
         // 2. Inject
         System.setIn(new ByteArrayInputStream(script.toString().getBytes()));
 
-        // 3. Run
-        App app = new App() {
+        // 3. Inject Volatile In-Memory Repository Strategy to keep the test decoupled [6]
+        IRepository<ProductEntity> repository = new H2Repository();
+
+        App app = new App(repository) {
             @Override
             public void populate() { /* clean start */ }
         };
@@ -56,7 +63,9 @@ class AppTest {
         Book expected = new Book("Frank Herbert", "Dune Messiah", 25.00, 10);
         SaleableItem result = app.findItem(expected);
 
+
         assertNotNull(result);
         assertEquals("Dune Messiah", ((Book)result).getTitle());
     }
 }
+
