@@ -92,3 +92,26 @@ Upon starting, the application will automatically populate the database if it de
  5. List items (Polymorphic Filtering)
 99. Quit
 ***********************
+```
+
+## Lab 5 Reflection
+
+1. **The Power of the Interface:** When you swapped the `InMemoryListRepository` for the `InMemoryMapRepository` (or the database repositories), did you have to modify a single line of user-interface code inside App.java? Discuss how polymorphism and interfaces enable multi-developer productivity.
+
+No, I didn't have to. Because the App.java requires a IRepository, and both `InMemoryListRepository` and `InMemoryMapRepository` implements the IRepository interface correctly. We are able to use them interchangibly. This allows us to change the repository used without having to do any changes to the application code, contributing to productivity in case of needing to change databases for whatever reason.
+
+2. **Algorithmic Complexity (O(n) vs O(1)):** Discuss your implementation experience of the `HashMap` vs the `ArrayList`. Explain why constant-time lookups (O(1)) are crucial for enterprise systems even if both strategies feel identical to the terminal user on a small local dataset.
+
+In the `ArrayList`, we have to run though each element until we find the ID we are looking for, which is a linear-time operation (O(n)), meaning as the dataset grows, so does the time that it might take to find an item.
+
+While in the `HashMap` implementation (constant-time operation (O(1))), because the objects are stored with a key/ID, the system only has to look up the key and immediately get entity we look for. Using a single comparison instead of iterating through each item. 
+
+In our small database, that doesn't change much, but on a larger dataset, instead of having to iterate through a million items, the hashmap allows for a single comparison, to get the same result, only much, much faster. 
+
+3. **Volatility vs Persistence**: Contrast your RAM-based repositories with your SQL-based repositories. Under what scenarios during the development lifecycle is an in-memory repository superior to a database (and vice-versa)?
+
+In a development setting, it is much better to use an in-memory repository as it allows for testing and implementation immediatly instead of having to set up a database, making sure everything is configured correctly, fixing any mistakes and having to boot it up/connect to it every single time we fo any changes to out code. An in-memory repository allows us to skip all that and start testing immediately. We also don't have to worry about clearing the database everytime we start a new batch of tests, the in-memory repository will clear itself everytime we restart the application.  
+
+4. The Manual IoC Experience: Reflect on moving your instantiation logic (new keywords) out of the classes and consolidating them inside Main.java [6]. Does this design make testing simpler? Explain how this manual step mirrors what Spring Boot does automatically.
+
+In essence, this makes testing much simpler, because instead of having to write multiple test cases for each of the repositories used, we can just write a single test case and inject the repository that we wish to test. 
